@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LED Countdown</title>
+<meta name="claude:search" content="Futuristic 3D LED seven-segment countdown and live clock with event, birthday and New Year countdowns, colour styles, fullscreen mode, fireworks and saved countdowns.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;color:#cfe9ff;
+  background:radial-gradient(ellipse at center,#0b1630 0%,#05070d 75%);--c:#5ad8ff}
+body{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#bar{position:fixed;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;z-index:5}
+#bar div{display:flex;flex-wrap:wrap;gap:6px}
+button,select,input{font:inherit;background:#0e1a33;color:#cfe9ff;border:1px solid #1f3a66;border-radius:8px;padding:7px 11px}
+button{cursor:pointer}
+button.on{border-color:var(--c);box-shadow:0 0 10px var(--c)}
+#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px}
+#clockwrap{display:flex;flex-direction:column;align-items:center}
+#clock{display:flex;gap:clamp(6px,1.5vw,18px);align-items:center;filter:drop-shadow(0 0 12px var(--c));
+  -webkit-box-reflect:below 10px linear-gradient(transparent 60%,rgba(255,255,255,.3))}
+.dig{position:relative;width:clamp(44px,9vw,120px);height:clamp(78px,16vw,210px)}
+.sep{width:clamp(10px,2vw,26px);text-align:center;font-size:clamp(30px,6vw,90px);color:var(--c);text-shadow:0 0 14px var(--c);line-height:1}
+.seg{position:absolute;background:#18243f;opacity:.14;transition:opacity .2s,background .2s}
+.seg.on{background:var(--c);opacity:1;box-shadow:0 0 12px var(--c),0 0 28px var(--c)}
+#ampm{font-size:14px;letter-spacing:.2em;opacity:.7;min-height:18px;margin-top:6px}
+#msg{font-size:clamp(14px,2.4vw,22px);text-align:center;min-height:28px;text-shadow:0 0 10px var(--c)}
+#form{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#saved{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:90vw}
+#saved button{padding:5px 9px;font-size:13px}
+.fs #bar,.fs #form,.fs #saved{display:none}
+.fs #clock{transform:scale(1.1)}
+[hidden]{display:none!important}
+#beams{position:fixed;left:50%;top:42%;width:160vmax;height:160vmax;margin:-80vmax 0 0 -80vmax;z-index:0;pointer-events:none;opacity:.85;
+  background:conic-gradient(from 0deg,transparent 0deg,color-mix(in srgb,var(--c) 14%,transparent) 12deg,transparent 26deg,transparent 180deg,color-mix(in srgb,var(--c) 10%,transparent) 192deg,transparent 206deg);
+  animation:spin 45s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#floor{width:70%;height:50px;margin-top:-34px;background:radial-gradient(ellipse at center,var(--c) 0%,transparent 70%);opacity:.3;filter:blur(16px);pointer-events:none}
+#form{flex-direction:column;width:min(92vw,420px);padding:18px;gap:10px;border:1px solid #1f3a66;border-radius:16px;background:rgba(8,14,30,.72);backdrop-filter:blur(8px);box-shadow:0 0 30px rgba(0,0,0,.5)}
+.ptitle{font-size:13px;letter-spacing:.2em;text-transform:uppercase;opacity:.75}
+#form input,#form select{width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;width:100%;align-items:center;justify-content:center}
+#tp{display:flex;align-items:center;gap:4px}
+#tp select{width:auto;padding:7px 6px}
+#fsum{font-size:14px;opacity:.85;text-align:center;min-height:20px}
+.err{color:#ff7a8a;font-size:13px;min-height:18px;text-align:center}
+.start{width:100%;padding:13px 20px;border:0;border-radius:12px;font-weight:700;letter-spacing:.12em;color:#02060f;
+  background:linear-gradient(90deg,var(--c),#8fb8ff);box-shadow:0 0 22px var(--c);transition:transform .15s}
+.start:hover{transform:translateY(-1px)}
+#edit{margin-top:4px}
+.balloon{position:fixed;bottom:-60px;z-index:2;pointer-events:none;font-size:clamp(28px,4vw,46px);animation:rise linear forwards}
+@keyframes rise{to{transform:translateY(-115vh) rotate(8deg)}}
+button:hover{border-color:var(--c)}
+.wlabs{display:flex;gap:8px;width:100%;justify-content:space-around;font-size:11px;letter-spacing:.2em;opacity:.6}
+.wrow{display:flex;gap:8px;width:100%}
+.wheel{flex:1;height:120px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;cursor:grab;
+  -webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel.drag{cursor:grabbing;scroll-snap-type:none}
+.wpad{height:40px}
+.wi{height:40px;line-height:40px;text-align:center;scroll-snap-align:center;font-variant-numeric:tabular-nums;opacity:.35;transition:opacity .2s,color .2s,text-shadow .2s,font-size .2s;user-select:none}
+.wi.sel{opacity:1;color:var(--c);text-shadow:0 0 12px var(--c);font-size:1.15em}
+.gear{display:none;position:fixed;top:14px;right:14px;z-index:6;width:44px;height:44px;border-radius:50%;padding:0;font-size:20px;background:rgba(8,14,30,.5);transition:opacity .5s}
+body.running .gear,body.editing .gear{display:block}
+body.running #bar{display:none}
+body.running:not(.ui):not(.editing) .gear{opacity:0;pointer-events:none}
+body.editing #form{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;max-height:94vh;overflow:auto;box-shadow:0 0 60px rgba(0,0,0,.8)}
+body.editing #clockwrap{opacity:.2;transition:opacity .3s}
+body.running #saved{display:none}
+#kinds{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%}
+#kinds button{padding:6px 10px;font-size:13px}
+#kinds button.on{border-color:var(--c);box-shadow:0 0 10px var(--c);color:var(--c)}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="beams"></div>
+<div id="bar">
+  <div>
+    <button data-m="live" class="on">Live clock</button>
+    <button data-m="ny">New Year</button>
+    <button data-m="event">Event</button>
+    <button data-m="bday">Birthday</button>
+  </div>
+  <div>
+    <select id="style">
+      <option value="blue">Blue Neon</option>
+      <option value="purple">Purple Neon</option>
+      <option value="red">Red Neon</option>
+      <option value="green">Green Neon</option>
+      <option value="gold">Golden LED</option>
+      <option value="rgb">RGB</option>
+    </select>
+    <button id="fmt">24h</button>
+    <button id="snd">Sound on (M)</button>
+    <button id="fs">Fullscreen (F)</button>
+  </div>
+</div>
+
+<main id="app">
+  <div id="clockwrap">
+    <div id="clock"></div>
+    <div id="floor"></div>
+    <div id="ampm"></div>
+  </div>
+  <div id="msg"></div>
+  <div id="form" hidden>
+    <div class="ptitle" id="ptitle">Countdown setup</div>
+    <input id="fname" placeholder="Event name">
+    <div id="kinds" hidden></div>
+    <div id="dwrap">
+    <div class="wrow wlabs"><span>DAY</span><span>MONTH</span><span>YEAR</span></div>
+    <div class="wrow">
+      <div id="wDay" class="wheel"></div><div id="wMon" class="wheel"></div><div id="wYear" class="wheel"></div>
+    </div>
+    <input id="fdate" type="hidden">
+    </div>
+    <div class="wrow wlabs" id="tlabs"><span>HOUR</span><span>MINUTE</span><span>SECOND</span><span>AM/PM</span></div>
+    <div class="wrow" id="tp">
+      <div id="wH" class="wheel"></div><div id="wM" class="wheel"></div><div id="wS" class="wheel"></div><div id="wA" class="wheel"></div>
+    </div>
+    <div hidden><select id="hh"></select><select id="mm"></select><select id="ss"></select><select id="ap"></select></div>
+    <input id="ftime" type="hidden">
+    <div id="fsum"></div>
+    <div id="ferr" class="err"></div>
+    <button id="save" class="start">START COUNTDOWN</button>
+  </div>
+  <button id="gear" class="gear" title="Settings" aria-label="Settings">⚙</button>
+  <div id="saved"></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const COL = { blue: '#5ad8ff', purple: '#b57bff', red: '#ff4d6d', green: '#5dff9a', gold: '#ffc857' };
+
+// ---------- seven-segment engine ----------
+const MAP = { 0:'abcdef',1:'bc',2:'abdeg',3:'abcdg',4:'bcfg',5:'acdfg',6:'acdefg',7:'abc',8:'abcdefg',9:'abcdfg' };
+const SEG = { a:[14,0,72,11], b:[82,6,12,41], c:[82,53,12,41], d:[14,89,72,11], e:[6,53,12,41], f:[6,6,12,41], g:[14,44.5,72,11] };
+const clock = $('clock');
+let digitEls = [], pattern = '';
+
+function setDisplay(s) {
+  const pat = s.replace(/\d/g, '8');
+  if (pat !== pattern) {
+    pattern = pat; clock.innerHTML = ''; digitEls = [];
+    for (const ch of s) {
+      if (ch === ':') {
+        const d = document.createElement('div'); d.className = 'sep'; d.textContent = ':';
+        clock.appendChild(d); digitEls.push(null);
+      } else {
+        const box = document.createElement('div'); box.className = 'dig';
+        const segs = {};
+        for (const k in SEG) {
+          const [l, t, w, h] = SEG[k];
+          const e = document.createElement('i');
+          e.className = 'seg';
+          e.style.cssText = `left:${l}%;top:${t}%;width:${w}%;height:${h}%;border-radius:4px`;
+          box.appendChild(e); segs[k] = e;
+        }
+        clock.appendChild(box); digitEls.push(segs);
+      }
+    }
+  }
+  [...s].forEach((ch, i) => {
+    const segs = digitEls[i]; if (!segs) return;
+    const on = MAP[ch] || '';
+    for (const k in segs) segs[k].classList.toggle('on', on.includes(k));
+  });
+}
+
+// ---------- state ----------
+const S = { mode: 'live', h24: false, mute: false, style: 'blue', cur: null, list: [] };
+try { S.list = JSON.parse(localStorage.getItem('ledc') || '[]'); } catch (e) { S.list = []; }
+const saveList = () => { try { localStorage.setItem('ledc', JSON.stringify(S.list)); } catch (e) {} };
+
+// ---------- fireworks / celebration ----------
+const cv = $('fx'), cx = cv.getContext('2d');
+let P = [], celebrating = false, hue = 200;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resize() {
+  cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+  cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+addEventListener('resize', resize); resize();
+function burst(n) {
+  const x = Math.random() * innerWidth, y = Math.random() * innerHeight * 0.5;
+  const c = S.mode === 'ny' ? `hsl(${40 + Math.random() * 25},100%,62%)` : `hsl(${Math.random() * 360},100%,65%)`;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, v = Math.random() * 5 + 1;
+    P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c });
+  }
+}
+function frame() {
+  cx.clearRect(0, 0, innerWidth, innerHeight);
+  if (celebrating && Math.random() < (reduce ? 0.02 : 0.12)) burst(reduce ? 15 : 60);
+  if (S.style === 'rgb') {
+    hue = (hue + 1.5) % 360;
+    document.body.style.setProperty('--c', `hsl(${hue},100%,65%)`);
+  }
+  P = P.filter(p => p.life > 0);
+  for (const p of P) {
+    p.vy += 0.04; p.x += p.vx; p.y += p.vy; p.vx *= 0.99; p.life -= 0.012;
+    cx.globalAlpha = Math.max(p.life, 0); cx.fillStyle = p.c; cx.fillRect(p.x, p.y, 3, 3);
+  }
+  cx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+frame();
+function setCelebrate(on, msg) {
+  if (on && !celebrating) burst(reduce ? 10 : 50);
+  celebrating = on;
+  if (msg !== undefined) $('msg').textContent = msg;
+}
+
+// ---------- sound (created only after a user gesture) ----------
+let AC = null, lastSec = -1;
+addEventListener('pointerdown', () => { if (!AC) AC = new AudioContext(); }, { once: true });
+function beep(f = 880) {
+  if (S.mute || !AC) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.value = f; g.gain.value = 0.03;
+  o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.05);
+}
+function tickSound(sec, f) { if (sec !== lastSec) { lastSec = sec; beep(f); } }
+
+// ---------- time logic ----------
+function clockStr(now) {
+  let h = now.getHours(); if (!S.h24) h = h % 12 || 12;
+  return `${pad(h)}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+// Date of birth -> next birthday. age = the age the person turns on that birthday (0 = a future date to count down to).
+function nextBirthday(dob) {
+  const [y, m, d] = dob.split('-').map(Number);
+  const now = new Date(), Y = now.getFullYear();
+  const dobDate = new Date(y, m - 1, d);
+  if (dobDate > now) return { t: dobDate, age: 0 };
+  let t = new Date(Y, m - 1, d);
+  const todayStart = new Date(Y, now.getMonth(), now.getDate());
+  if (t < todayStart) t = new Date(Y + 1, m - 1, d);
+  return { t, age: t.getFullYear() - y };
+}
+function getTarget() {
+  const now = new Date();
+  if (S.mode === 'ny') return { t: new Date(now.getFullYear() + 1, 0, 1), label: 'New Year' };
+  if (!S.cur) return null;
+  if (S.mode === 'event') return { t: eventTarget(S.cur), label: S.cur.name };
+  if (S.mode === 'bday') { const nb = nextBirthday(S.cur.date); return { t: nb.t, label: S.cur.name, age: nb.age }; }
+  return null;
+}
+
+// ---------- main loop ----------
+function tick() {
+  const now = new Date();
+  $('ampm').textContent = (S.mode === 'live' && !S.h24) ? (now.getHours() < 12 ? 'AM' : 'PM') : '';
+
+  if (S.mode === 'live') {
+    setDisplay(clockStr(now)); setCelebrate(false, '');
+    tickSound(now.getSeconds(), 660);
+    return;
+  }
+
+  // New Year: celebrate all of January 1st
+  if (S.mode === 'ny' && now.getMonth() === 0 && now.getDate() === 1) {
+    setCelebrate(true, 'Happy New Year');
+    setDisplay(String(now.getFullYear()));
+    return;
+  }
+  // Birthday: celebrate on the day itself, show the new age
+  if (S.mode === 'bday' && S.cur) {
+    const [y, m, d] = S.cur.date.split('-').map(Number);
+    if (now.getMonth() === m - 1 && now.getDate() === d) {
+      const age = now.getFullYear() - y;
+      setCelebrate(true, `${S.cur.name} is ${age} today!`);
+      setDisplay(pad(age));
+      return;
+    }
+  }
+
+  const T = getTarget();
+  if (!T) {
+    setCelebrate(false, S.mode === 'event' || S.mode === 'bday' ? 'Enter a date below to start' : '');
+    setDisplay('00:00:00:00');
+    return;
+  }
+  const diff = T.t - now;
+  if (diff <= 0) {
+    setCelebrate(true, `${T.label}: it's here!`);
+    setDisplay('00:00:00:00');
+    return;
+  }
+  setCelebrate(false, '');
+
+  let s = Math.floor(diff / 1000);
+  if (S.mode === 'ny' && s < 10) {
+    // Final 10-second countdown
+    const n = Math.ceil(diff / 1000);
+    tickSound(n, 1200);
+    setDisplay(pad(n));
+    return;
+  }
+  const d = Math.floor(s / 86400); s %= 86400;
+  const h = Math.floor(s / 3600); s %= 3600;
+  const m = Math.floor(s / 60); s %= 60;
+  tickSound(s, 880);
+  setDisplay([pad(d), pad(h), pad(m), pad(s)].join(':'));
+}
+setInterval(tick, 200);
+setInterval(() => { if (celebrating && S.mode === 'bday' && !reduce && Math.random() < 0.35) spawnBalloon(); }, 500);
+tick();
+
+// ---------- UI ----------
+function setMode(m) {
+  S.mode = m; S.cur = null; S.running = false; S.kind = 'event';
+  document.querySelectorAll('#bar button[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  const isInput = m === 'event' || m === 'bday';
+  $('form').hidden = !isInput;
+  document.body.classList.remove('running', 'editing');
+  $('ptitle').textContent = m === 'bday' ? 'Birthday countdown' : 'Event countdown';
+  $('fname').placeholder = m === 'bday' ? "Person's name" : 'Event name';
+  $('tp').hidden = m === 'bday'; $('tlabs').hidden = m === 'bday';
+  buildKinds();
+  setDateLimits(); refreshPickers();
+  lastSec = -1; tick();
+}
+document.querySelectorAll('#bar button[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
+
+// Starts a countdown: hides the setup panel, shows the countdown
+function load(it) {
+  setMode(it.type);
+  S.cur = it; S.running = true;
+  $('form').hidden = true;
+  document.body.classList.remove('editing'); document.body.classList.add('running');
+  $('fname').value = it.name; $('fdate').value = it.date;
+  S.kind = it.type === 'bday' ? 'event' : (it.kind || 'event'); buildKinds();
+  if (it.type === 'event') setTime(it.time || '00:00:00');
+  refreshPickers();
+  tick();
+}
+
+function renderSaved() {
+  const box = $('saved'); box.innerHTML = '';
+  S.list.forEach(it => {
+    const b = document.createElement('button');
+    b.textContent = (it.type === 'bday' ? '🎂 ' : '⏳ ') + it.name;
+    b.onclick = () => load(it);
+    box.appendChild(b);
+  });
+}
+
+// ---------- date and time pickers ----------
+const H = $('hh'), MI = $('mm'), SE = $('ss'), AP = $('ap');
+const h12 = () => !S.h24;
+function buildTime() {
+  H.innerHTML = ''; MI.innerHTML = ''; SE.innerHTML = '';
+  const hours = h12() ? [...Array(12)].map((_, i) => i + 1) : [...Array(24)].keys();
+  for (const v of hours) H.add(new Option(pad(v), v));
+  for (let i = 0; i < 60; i++) { MI.add(new Option(pad(i), i)); SE.add(new Option(pad(i), i)); }
+  AP.innerHTML = '<option>AM</option><option>PM</option>';
+  AP.hidden = !h12();
+}
+function getTime() {
+  let h = +H.value;
+  if (h12()) h = h % 12 + (AP.value === 'PM' ? 12 : 0);
+  return `${pad(h)}:${pad(+MI.value)}:${pad(+SE.value)}`;
+}
+function setTime(t) {
+  let [h, m, s] = t.split(':').map(Number);
+  if (h12()) { AP.value = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; }
+  H.value = h; MI.value = m; SE.value = s;
+}
+// Stop past dates: events must be today or later, birthdays must be in the past
+function setDateLimits() {
+  const d = new Date();
+  const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const f = $('fdate');
+  if (S.mode === 'bday') { f.min = '1900-01-01'; f.max = iso; }
+  else { f.min = iso; f.removeAttribute('max'); }
+}
+function updateSummary() {
+  const v = $('fdate').value;
+  if (S.mode === 'event' && FIXED[S.kind]) { $('fsum').textContent = 'Repeats every year'; return; }
+  if (!v) { $('fsum').textContent = 'Choose a date'; return; }
+  const d = new Date(v + 'T00:00');
+  if (S.mode === 'bday') {
+    const nb = nextBirthday(v), when = nb.t.toLocaleDateString(undefined, { dateStyle: 'long' });
+    $('fsum').textContent = nb.age ? `Currently ${nb.age - 1}, turning ${nb.age} on ${when}` : `Counts down to ${when}`;
+    return;
+  }
+  $('fsum').textContent = new Date(v + 'T' + getTime()).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'medium' });
+}
+function validate(type, date, time) {
+  if (!date || isNaN(new Date(date + 'T00:00'))) return 'Please choose a valid date.';
+  if (type === 'bday') {
+    const [y, m, d] = date.split('-').map(Number);
+    if (new Date().getFullYear() - y > 130) return 'Please check the year.';
+    return '';
+  }
+  if (new Date(`${date}T${time}`) <= new Date()) return 'Choose a future date and time.';
+  return '';
+}
+function spawnBalloon() {
+  const b = document.createElement('div');
+  b.className = 'balloon';
+  b.textContent = ['🎈', '🎉', '🎊'][Math.floor(Math.random() * 3)];
+  b.style.left = (Math.random() * 90) + 'vw';
+  b.style.animationDuration = (6 + Math.random() * 4) + 's';
+  document.body.appendChild(b);
+  setTimeout(() => b.remove(), 11000);
+}
+
+// ---------- scrollable wheel pickers (touch, mouse wheel, mouse drag, tap) ----------
+const DT = { d: new Date().getDate(), m: new Date().getMonth(), y: new Date().getFullYear() };
+const ITEM = 40;
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function wheel(el, labels, start, onChange) {
+  el.innerHTML = '';
+  const spacer = () => { const s = document.createElement('div'); s.className = 'wpad'; return s; };
+  el.appendChild(spacer());
+  labels.forEach(t => { const n = document.createElement('div'); n.className = 'wi'; n.textContent = t; el.appendChild(n); });
+  el.appendChild(spacer());
+  let cur = -1;
+  const mark = i => { cur = i; el.querySelectorAll('.wi').forEach((n, k) => n.classList.toggle('sel', k === i)); };
+  const pick = i => { i = Math.max(0, Math.min(labels.length - 1, i)); if (i !== cur) { mark(i); onChange(i); } };
+  el.onscroll = () => pick(Math.round(el.scrollTop / ITEM));
+  let drag = null;
+  el.onpointerdown = e => { if (e.pointerType !== 'mouse') return; drag = { y: e.clientY, s: el.scrollTop }; el.classList.add('drag'); el.setPointerCapture(e.pointerId); };
+  el.onpointermove = e => { if (drag) el.scrollTop = drag.s - (e.clientY - drag.y); };
+  el.onpointerup = el.onpointercancel = () => {
+    if (!drag) return;
+    drag = null; el.classList.remove('drag');
+    el.scrollTo({ top: Math.round(el.scrollTop / ITEM) * ITEM, behavior: 'smooth' });
+  };
+  el.scrollTop = start * ITEM;
+  mark(start);
+}
+function syncDate() {
+  $('fdate').value = `${DT.y}-${pad(DT.m + 1)}-${pad(DT.d)}`;
+  $('ferr').textContent = '';
+  updateSummary();
+}
+function buildDay() {
+  const dim = new Date(DT.y, DT.m + 1, 0).getDate();
+  if (DT.d > dim) DT.d = dim;
+  wheel($('wDay'), Array.from({ length: dim }, (_, i) => pad(i + 1)), DT.d - 1, i => { DT.d = i + 1; syncDate(); });
+}
+function buildDateWheels() {
+  wheel($('wMon'), MONTHS.map(m => m.slice(0, 3)), DT.m, i => { DT.m = i; buildDay(); syncDate(); });
+  wheel($('wYear'), Array.from({ length: 401 }, (_, i) => 1800 + i), DT.y - 1800, i => { DT.y = 1800 + i; buildDay(); syncDate(); });
+  buildDay();
+}
+function buildTimeWheels() {
+  const hv = h12() ? Array.from({ length: 12 }, (_, i) => i + 1) : Array.from({ length: 24 }, (_, i) => i);
+  wheel($('wH'), hv.map(v => pad(v)), Math.max(0, hv.indexOf(+H.value)), i => { H.value = hv[i]; updateSummary(); });
+  wheel($('wM'), Array.from({ length: 60 }, (_, i) => pad(i)), +MI.value, i => { MI.value = i; updateSummary(); });
+  wheel($('wS'), Array.from({ length: 60 }, (_, i) => pad(i)), +SE.value, i => { SE.value = i; updateSummary(); });
+  $('wA').hidden = !h12();
+  wheel($('wA'), ['AM', 'PM'], AP.value === 'PM' ? 1 : 0, i => { AP.value = i ? 'PM' : 'AM'; updateSummary(); });
+}
+// Rebuild every wheel from the stored values (wheels need to be visible to measure scroll position)
+function refreshPickers() {
+  const v = $('fdate').value;
+  if (v) { const [y, m, d] = v.split('-').map(Number); DT.y = y; DT.m = m - 1; DT.d = d; }
+  buildDateWheels();
+  buildTimeWheels();
+  if (!v) syncDate(); else updateSummary();
+}
+
+// ---------- countdown types ----------
+const KINDS = [['event', 'Event'], ['wedding', 'Wedding'], ['anniversary', 'Anniversary'], ['christmas', 'Christmas'],
+  ['valentine', "Valentine's Day"], ['exam', 'Exam'], ['product', 'Product launch'], ['custom', 'Custom']];
+const REC = { christmas: 1, valentine: 1, anniversary: 1 };   // repeat every year
+const FIXED = { christmas: [12, 25], valentine: [2, 14] };     // fixed annual dates
+const kindLabel = k => (KINDS.find(x => x[0] === k) || KINDS[0])[1];
+// Target timestamp for an event-type countdown (repeating types move to next year once passed)
+function eventTarget(c) {
+  if (!REC[c.kind]) return new Date(`${c.date}T${c.time || '00:00:00'}`);
+  const now = new Date(), Y = now.getFullYear();
+  const [, m, d] = c.date.split('-').map(Number);
+  const [mm, dd] = FIXED[c.kind] || [m, d];
+  const [hh, mi, ss] = (c.time || '00:00:00').split(':').map(Number);
+  let t = new Date(Y, mm - 1, dd, hh, mi, ss);
+  if (t < new Date(Y, now.getMonth(), now.getDate())) t = new Date(Y + 1, mm - 1, dd, hh, mi, ss);
+  return t;
+}
+function buildKinds() {
+  const box = $('kinds'); box.innerHTML = '';
+  box.hidden = S.mode !== 'event';
+  KINDS.forEach(([k, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (k === S.kind) b.className = 'on';
+    b.onclick = () => { S.kind = k; buildKinds(); refreshPickers(); };
+    box.appendChild(b);
+  });
+  $('dwrap').hidden = S.mode === 'event' && !!FIXED[S.kind] ? true : false;
+  $('ptitle').textContent = S.mode === 'bday' ? 'Birthday countdown' : kindLabel(S.kind) + ' countdown';
+}
+
+// START COUNTDOWN: validate, save, then hide the setup panel
+$('save').onclick = () => {
+  const type = S.mode === 'bday' ? 'bday' : 'event';
+  const date = $('fdate').value;
+  const time = type === 'bday' ? '' : getTime();
+  const err = (type === 'event' && REC[S.kind]) ? (date ? '' : 'Please choose a valid date.') : validate(type, date, time);
+  $('ferr').textContent = err;
+  if (err) return;
+  const name = $('fname').value.trim() || (type === 'bday' ? 'Birthday' : 'Countdown');
+  const it = { id: Date.now().toString(36), type, kind: S.kind, name, date, time };
+  S.list.push(it); saveList(); renderSaved(); load(it);
+};
+// Settings gear: opens or closes the editing panel. The countdown keeps running underneath.
+$('gear').onclick = () => {
+  const open = $('form').hidden;
+  $('form').hidden = !open;
+  document.body.classList.toggle('editing', open);
+  if (open) { setDateLimits(); refreshPickers(); }
+  tick();
+};
+
+$('style').onchange = e => {
+  S.style = e.target.value;
+  if (S.style !== 'rgb') document.body.style.setProperty('--c', COL[S.style]);
+  localStorage.setItem('ledc-style', S.style);
+};
+$('fmt').onclick = () => {
+  const t = getTime(); S.h24 = !S.h24;
+  $('fmt').textContent = S.h24 ? '12h' : '24h';
+  buildTime(); setTime(t); buildTimeWheels(); updateSummary(); tick();
+};
+$('snd').onclick = () => {
+  S.mute = !S.mute;
+  $('snd').textContent = S.mute ? 'Sound off (M)' : 'Sound on (M)';
+};
+
+function toggleFS() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  else document.exitFullscreen?.();
+}
+$('fs').onclick = toggleFS;
+document.addEventListener('fullscreenchange', () => document.body.classList.toggle('fs', !!document.fullscreenElement));
+
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'f' || e.key === 'F') toggleFS();
+  if (e.key === 'm' || e.key === 'M') $('snd').click();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+// ---------- init ----------
+try {
+  const st = localStorage.getItem('ledc-style');
+  if (st && COL[st] || st === 'rgb') { S.style = st; $('style').value = st; }
+} catch (e) {}
+if (S.style !== 'rgb') document.body.style.setProperty('--c', COL[S.style]);
+buildTime(); setTime('00:00:00'); refreshPickers();
+// Show the discreet controls on movement or touch; hide them after 3 seconds of inactivity
+let uiTimer = null;
+const showUI = () => {
+  document.body.classList.add('ui');
+  clearTimeout(uiTimer);
+  uiTimer = setTimeout(() => document.body.classList.remove('ui'), 3000);
+};
+addEventListener('pointermove', showUI, { passive: true });
+addEventListener('pointerdown', showUI, { passive: true });
+['change', 'input'].forEach(ev => [H, MI, SE, AP, $('fdate')].forEach(el =>
+  el.addEventListener(ev, () => { $('ferr').textContent = ''; updateSummary(); })));
+renderSaved();
+setMode('live');
+</script>
+</body>
+</html>
