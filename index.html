@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LED Countdown</title>
-<meta name="claude:search" content="Futuristic 3D LED seven-segment countdown and live clock with event, birthday and New Year countdowns, colour styles, fullscreen mode, fireworks and saved countdowns.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -69,6 +68,9 @@ body.running:not(.ui):not(.editing) .gear{opacity:0;pointer-events:none}
 body.editing #form{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;max-height:94vh;overflow:auto;box-shadow:0 0 60px rgba(0,0,0,.8)}
 body.editing #clockwrap{opacity:.2;transition:opacity .3s}
 body.running #saved{display:none}
+#bar{transition:opacity .5s}
+body.nyscreen:not(.ui) #bar{opacity:0;pointer-events:none}
+body.nyscreen #saved{display:none}
 #kinds{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%}
 #kinds button{padding:6px 10px;font-size:13px}
 #kinds button.on{border-color:var(--c);box-shadow:0 0 10px var(--c);color:var(--c)}
@@ -318,6 +320,7 @@ function setMode(m) {
   const isInput = m === 'event' || m === 'bday';
   $('form').hidden = !isInput;
   document.body.classList.remove('running', 'editing');
+  document.body.classList.toggle('nyscreen', m === 'ny');
   $('ptitle').textContent = m === 'bday' ? 'Birthday countdown' : 'Event countdown';
   $('fname').placeholder = m === 'bday' ? "Person's name" : 'Event name';
   $('tp').hidden = m === 'bday'; $('tlabs').hidden = m === 'bday';
@@ -567,8 +570,11 @@ addEventListener('pointermove', showUI, { passive: true });
 addEventListener('pointerdown', showUI, { passive: true });
 ['change', 'input'].forEach(ev => [H, MI, SE, AP, $('fdate')].forEach(el =>
   el.addEventListener(ev, () => { $('ferr').textContent = ''; updateSummary(); })));
+// Enabled countdown modes. Set a mode to true to show it again (its code is kept).
+const ENABLED = { live: false, ny: true, event: false, bday: false };
+document.querySelectorAll('#bar button[data-m]').forEach(b => { b.hidden = !ENABLED[b.dataset.m]; });
 renderSaved();
-setMode('live');
+setMode('ny');
 </script>
 </body>
 </html>
